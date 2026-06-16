@@ -1,0 +1,50 @@
+services:
+  db:
+    image: mariadb:11.4
+    container_name: keeper-db
+    environment:
+      MARIADB_ROOT_PASSWORD: keeperroot
+      MARIADB_DATABASE: keeper
+    ports:
+      - "3306:3306"
+    volumes:
+      - db-data:/var/lib/mysql
+      - ./dbseed.sql:/docker-entrypoint-initdb.d/01-dbseed.sql:ro
+    healthcheck:
+      test: ["CMD", "mariadb-admin", "ping", "-h", "localhost", "-uroot", "-pkeeperroot"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+
+  keeper:
+    build:
+      context: ./keeper
+    environment:
+      PORT: 3001
+      API_KEY: secret
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_NAME: keeper
+      DB_USER: root
+      DB_PASSWORD: keeperroot
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "3001:3001"
+
+  shorty:
+    build:
+      context: ./shorty
+    environment:
+      PORT: 3000
+      KEEPER_URL: http://keeper:3001
+      KEEPER_API_KEY: secret
+    depends_on:
+      - keeper
+    ports:
+      - "3000:3000"
+
+volumes:
+  db-data:
