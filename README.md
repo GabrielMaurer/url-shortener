@@ -37,6 +37,36 @@ curl --request POST \
 curl --request GET --url http://127.0.0.1:3000/r/XXXXXXX
 ```
 
+## Docker Compose
+
+Alle drei Services lassen sich gemeinsam starten:
+
+```bash
+docker compose up --build
+```
+
+Zum Stoppen reicht:
+
+```bash
+docker compose down
+```
+
+Dabei werden folgende Services orchestriert:
+
+- `db` auf Port `3306`
+- `keeper` auf Port `3001`
+- `shorty` auf Port `3000`
+
+## GitLab CI
+
+Die Pipeline in `.gitlab-ci.yml` besteht aus zwei Stages:
+
+- `test` mit je einem Job fuer `keeper` und `shorty`
+- `publish` mit je einem Docker-Build-und-Push-Job fuer `keeper` und `shorty`
+
+Die Publish-Jobs laufen auf dem Default-Branch und pushen die Images in die GitLab Container Registry.
+Fuer das Bauen der Images verwendet die Pipeline Docker-in-Docker. Buildah oder Kaniko waeren moegliche Alternativen.
+
 ## Out of scope
 
 Momentan werden die URLs nicht validiert, es wird davon ausgegangen, dass die User gültige URLs eingeben. In einer echten Anwendung sollte hier eine Validierung stattfinden, um ungültige oder potenziell schädliche URLs zu verhindern.

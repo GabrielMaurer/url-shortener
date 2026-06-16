@@ -1,0 +1,70 @@
+stages:
+  - test
+  - publish
+
+variables:
+  NODE_IMAGE: node:24-alpine
+  DOCKER_IMAGE: docker:27.5.1-cli
+  DOCKER_DIND_IMAGE: docker:27.5.1-dind
+  DOCKER_HOST: tcp://docker:2375
+  DOCKER_TLS_CERTDIR: ""
+  KEEPER_IMAGE: $CI_REGISTRY_IMAGE/keeper
+  SHORTY_IMAGE: $CI_REGISTRY_IMAGE/shorty
+
+.node_job:
+  image: $NODE_IMAGE
+  before_script:
+    - npm --version
+
+.docker_publish_job:
+  image: $DOCKER_IMAGE
+  services:
+    - name: $DOCKER_DIND_IMAGE
+      alias: docker
+  before_script:
+    - docker info
+    - echo "$CI_REGISTRY_PASSWORD" | docker login "$CI_REGISTRY" -u "$CI_REGISTRY_USER" --password-stdin
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+keeper:test:
+  extends: .node_job
+  stage: test
+  script:
+    - cd keeper
+    - npm ci
+    - npm test
+    - npm run build
+
+shorty:test:
+  extends: .node_job
+  stage: test
+  script:
+    - cd shorty
+    - npm ci
+    - npm test
+    - npm run build
+
+keeper:publish:
+  extends: .docker_publish_job
+  stage: publish
+  needs:
+    - keeper:test
+  script:
+    - docker build -t "$KEEPER_IMAGE:$CI_COMMIT_SHORT_SHA" -t "$KEEPER_IMAGE:$CI_COMMIT_REF_SLUG" ./keeper
+    - docker push "$KEEPER_IMAGE:$CI_COMMIT_SHORT_SHA"
+    - docker push "$KEEPER_IMAGE:$CI_COMMIT_REF_SLUG"
+    - docker tag "$KEEPER_IMAGE:$CI_COMMIT_SHORT_SHA" "$KEEPER_IMAGE:latest"
+    - docker push "$KEEPER_IMAGE:latest"
+
+shorty:publish:
+  extends: .docker_publish_job
+  stage: publish
+  needs:
+    - shorty:test
+  script:
+    - docker build -t "$SHORTY_IMAGE:$CI_COMMIT_SHORT_SHA" -t "$SHORTY_IMAGE:$CI_COMMIT_REF_SLUG" ./shorty
+    - docker push "$SHORTY_IMAGE:$CI_COMMIT_SHORT_SHA"
+    - docker push "$SHORTY_IMAGE:$CI_COMMIT_REF_SLUG"
+    - docker tag "$SHORTY_IMAGE:$CI_COMMIT_SHORT_SHA" "$SHORTY_IMAGE:latest"
+    - docker push "$SHORTY_IMAGE:latest"
