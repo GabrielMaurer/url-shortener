@@ -1,4 +1,12 @@
-import { Body, Controller, Get, Param, Post, Redirect, HttpCode } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Post,
+  Redirect,
+  HttpCode,
+} from '@nestjs/common';
 import { ShortenService } from '../service/shorten.service';
 
 @Controller()

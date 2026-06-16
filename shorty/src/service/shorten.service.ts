@@ -1,8 +1,13 @@
-import { Injectable, BadGatewayException, NotFoundException } from '@nestjs/common';
+import {
+  Injectable,
+  BadGatewayException,
+  NotFoundException,
+} from '@nestjs/common';
 import { HttpService } from '@nestjs/axios';
 import { ConfigService } from '@nestjs/config';
 import { firstValueFrom } from 'rxjs';
 import { nanoid } from 'nanoid';
+import { isAxiosError } from 'axios';
 
 @Injectable()
 export class ShortenService {
@@ -43,13 +48,16 @@ export class ShortenService {
   async resolve(code: string): Promise<string> {
     try {
       const { data } = await firstValueFrom(
-        this.http.get(`${this.keeperUrl}/url/${code}`, {
-          headers: this.headers,
-        }),
+        this.http.get<{ code: string; longUrl: string }>(
+          `${this.keeperUrl}/url/${code}`,
+          {
+            headers: this.headers,
+          },
+        ),
       );
       return data.longUrl;
     } catch (err) {
-      if (err?.response?.status === 404) {
+      if (isAxiosError(err) && err.response?.status === 404) {
         throw new NotFoundException(`Code "${code}" not found`);
       }
       throw new BadGatewayException('Could not reach Keeper');
