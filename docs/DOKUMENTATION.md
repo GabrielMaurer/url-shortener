@@ -15,6 +15,107 @@ Dokumentiere hier dein Projekt.
 
 ## Rollenkonzept (Theoretisch)
 
+Für ein zukünftiges Cloud-Setup mit Kubernetes braucht dieses Projekt ein klares Rollenkonzept, damit nicht jede Person überall Vollzugriff hat. Sinnvoll ist dabei die Trennung zwischen Cloud-IAM und Kubernetes-RBAC:
+
+- IAM regelt, wer in der Cloud überhaupt auf Infrastruktur zugreifen darf.
+- RBAC regelt, wer im Kubernetes-Cluster welche Aktionen ausführen darf.
+
+### Grundidee
+
+Es gilt das Prinzip von `Least Privilege`. Jede Rolle erhält nur die Rechte, die sie für ihre Aufgabe wirklich braucht. Dadurch sinkt das Risiko von Fehlkonfigurationen, versehentlichen Löschungen und unnötig breiten Zugriffen.
+
+### Vorgeschlagene Rollen
+
+#### 1. Interne Entwickler*innen
+
+Diese Personen entwickeln die Anwendung aktiv weiter.
+
+Rechte:
+
+- Lesen und Schreiben im GitLab-Projekt
+- Pushen von Änderungen in App-Code, CI und Dockerfiles
+- Zugriff auf Dev- und Test-Namespaces im Kubernetes-Cluster
+- Deployments neu starten
+- Logs und Pod-Status lesen
+
+Keine Rechte:
+
+- Keine Änderungen an produktiven Infrastruktur-Ressourcen in der Cloud
+- Kein Zugriff auf produktive Secrets
+- Kein Löschen von produktiven Namespaces oder Datenbanken
+
+#### 2. Externe Entwickler*innen
+
+Externe Entwickler*innen sollen mitarbeiten können, aber mit stärker eingeschränkten Rechten.
+
+Rechte:
+
+- Lesen des Codes und Mitarbeit über Branches / Merge Requests
+- Zugriff auf Entwicklungsumgebungen
+- Pods, Logs und Services im Dev-Namespace lesen
+
+Keine Rechte:
+
+- Kein direkter Push auf geschützte Branches
+- Kein Zugriff auf Produktion
+- Kein Zugriff auf Secrets, Datenbanken oder Cloud-Admin-Funktionen
+
+#### 3. Operations Team
+
+Das Operations Team betreibt die Plattform und sorgt dafür, dass die Anwendung läuft.
+
+Rechte:
+
+- Zugriff auf den produktiven Kubernetes-Cluster
+- Deployen neuer Versionen
+- Lesen von Logs, Events und Metriken
+- Skalieren von Deployments
+- Verwalten von Ingress, Services, ConfigMaps und produktionsnahen Secrets
+- Zugriff auf Monitoring, Backups und Restore-Prozesse
+
+Keine Rechte:
+
+- Keine inhaltlichen Änderungen am Anwendungscode ohne Entwicklungsprozess
+- Keine unnötigen Cloud-Admin-Rechte ausserhalb des Betriebs
+
+#### 4. Admins / Plattform-Admins
+
+Admins verwalten die grundlegende Cloud- und Sicherheitsstruktur.
+
+Rechte:
+
+- Vollzugriff auf IAM, Netzwerke, Cluster-Erstellung und zentrale Sicherheitsrichtlinien
+- Verwalten von Rollen, Policies, Service Accounts und Zugriffsmodellen
+- Verwalten von produktiven Datenbank- und Infrastruktur-Ressourcen
+
+Besonderheit:
+
+- Diese Rolle sollte nur wenige Personen haben, weil sie die höchste Macht im System besitzt.
+
+### Beispiel für die Trennung in Kubernetes
+
+Ein mögliches RBAC-Modell im Cluster könnte so aussehen:
+
+- `developer`: Darf Pods, Deployments, Services und Logs im Dev-Namespace lesen und bearbeiten
+- `external-developer`: Darf hauptsächlich lesen und nur in klar abgegrenzten Test-Umgebungen arbeiten
+- `operator`: Darf produktive Workloads deployen, skalieren und überwachen
+- `admin`: Darf ClusterRoles, Namespaces, Secrets und zentrale Policies verwalten
+
+### Umgang mit Secrets
+
+Secrets sollten nicht frei für alle Rollen lesbar sein.
+
+- Entwickler*innen brauchen meist nur Zugriff auf Dev-Secrets
+- Externe Entwickler*innen sollten produktive Secrets gar nicht sehen
+- Operations erhält nur Zugriff auf die Secrets, die für Deployment und Betrieb nötig sind
+- Admins verwalten die grundlegende Secret-Strategie
+
+Zusätzlich wäre es sinnvoll, sensible Werte nicht direkt im Git-Repository zu speichern, sondern über Secret-Management oder Cloud-Dienste wie z. B. einen Secret Manager einzubinden.
+
+### Fazit
+
+Für dieses Projekt ist eine klare Rollentrennung sinnvoll, auch wenn die Anwendung klein ist. Besonders wichtig ist die Trennung zwischen Entwicklung, Betrieb und Administration. So lässt sich die Anwendung sicherer betreiben und besser skalieren, wenn später mehr Personen daran arbeiten.
+
 ## Sicherheitskonzept (Theoretisch)
 
 ## Kostenanalyse (Theoretisch)
