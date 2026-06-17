@@ -118,6 +118,90 @@ Für dieses Projekt ist eine klare Rollentrennung sinnvoll, auch wenn die Anwend
 
 ## Sicherheitskonzept (Theoretisch)
 
+Für den Betrieb des URL-Shorteners in einer Public Cloud ist ein Sicherheitskonzept wichtig, auch wenn die Anwendung funktional klein ist. Gerade in einem Setup mit mehreren Rollen, Kubernetes und Cloud-Ressourcen muss klar geregelt sein, wie Zugriffe, Daten und Deployments geschützt werden.
+
+### Grundprinzipien
+
+Das Sicherheitskonzept sollte auf einigen einfachen Grundprinzipien basieren:
+
+- `Least Privilege`: Jede Person und jeder Dienst erhält nur die minimal nötigen Rechte.
+- `Separation of Duties`: Entwicklung, Betrieb und Administration werden sauber getrennt.
+- `Defence in Depth`: Sicherheit nicht nur an einer Stelle, sondern auf mehreren Ebenen.
+- `Secure by Default`: Neue Ressourcen sollten standardmässig eher geschlossen als offen sein.
+
+### Schutz der Zugriffe
+
+Zugriffe auf Cloud, GitLab und Kubernetes sollten möglichst stark abgesichert werden.
+
+- Für Benutzerkonten sollte Multi-Faktor-Authentifizierung aktiviert sein.
+- Admin- und Operations-Zugänge sollten besonders geschützt werden.
+- Geschützte Branches in GitLab sollten direkte Pushes auf `main` einschränken.
+- Externe Entwickler*innen sollten nur die Zugriffe erhalten, die sie für ihre Arbeit wirklich brauchen.
+- Service Accounts in Kubernetes sollten eigene, klar begrenzte Rechte erhalten.
+
+### Schutz von Secrets und Konfiguration
+
+Secrets sind besonders kritisch, weil dort Passwörter, API-Keys und andere sensible Werte liegen.
+
+- Produktive Secrets dürfen nicht direkt im Git-Repository gespeichert werden.
+- Für Entwicklung und Produktion sollten getrennte Secrets verwendet werden.
+- Zugriff auf Secrets sollte nur für die jeweils benötigten Rollen möglich sein.
+- Wo möglich, sollten Secrets über einen Secret Manager oder eine ähnliche zentrale Lösung verwaltet werden.
+- ConfigMaps dürfen keine sensiblen Werte enthalten, sondern nur normale Konfigurationsdaten.
+
+### Sicherheit im Kubernetes-Cluster
+
+Auch innerhalb des Clusters sollte das Projekt abgesichert sein.
+
+- Namespaces für `dev`, `test` und `prod` sollten getrennt werden.
+- RBAC sollte verhindern, dass jede Rolle alle Ressourcen bearbeiten oder löschen kann.
+- Pods sollten möglichst nicht privilegiert laufen.
+- Container sollten nach Möglichkeit als nicht-root Benutzer ausgeführt werden.
+- Netzwerkregeln sollten den Traffic zwischen Komponenten auf das Nötige beschränken.
+- Nur die öffentlich nötigen Services sollten von aussen erreichbar sein.
+
+### Sicherheit der Anwendung und Container
+
+Nicht nur die Infrastruktur, sondern auch die Anwendung selbst muss geschützt werden.
+
+- Docker Images sollten klein und aktuell gehalten werden.
+- Abhängigkeiten sollten regelmässig aktualisiert werden.
+- Die CI-Pipeline sollte Tests und möglichst auch Security-Scans enthalten.
+- Container Images sollten aus einer vertrauenswürdigen Registry kommen.
+- Logs sollten keine Passwörter, API-Keys oder andere sensible Inhalte enthalten.
+
+### Sicherheit der Datenbank
+
+Die Datenbank ist ein besonders wichtiger Bestandteil, weil dort die URL-Daten liegen.
+
+- Die Datenbank sollte nicht direkt aus dem Internet erreichbar sein.
+- Zugriff sollte nur aus dem Cluster oder aus klar definierten Netzen erlaubt sein.
+- Es sollten regelmässige Backups eingeplant werden.
+- Für Produktion sollten starke Passwörter und getrennte Benutzer verwendet werden.
+- Wenn sensible Daten gespeichert würden, müsste zusätzlich über Verschlüsselung im Ruhezustand und bei der Übertragung nachgedacht werden.
+
+### Logging, Monitoring und Nachvollziehbarkeit
+
+Sicherheit bedeutet auch, Vorfälle erkennen und nachvollziehen zu können.
+
+- Zugriffe und wichtige Änderungen sollten protokolliert werden.
+- Deployments und Änderungen an produktiven Ressourcen sollten nachvollziehbar sein.
+- Fehler, ungewöhnliche Login-Versuche oder auffällige API-Zugriffe sollten sichtbar gemacht werden.
+- Monitoring sollte nicht nur Verfügbarkeit, sondern auch sicherheitsrelevante Ereignisse umfassen.
+
+### Umgang mit externen Entwickler*innen
+
+Externe Mitarbeit bringt zusätzlichen Nutzen, aber auch zusätzliches Risiko.
+
+- Externe Entwickler*innen sollten nur Zugriff auf Entwicklungsumgebungen erhalten.
+- Produktive Secrets und produktive Cluster-Rechte sollten ausgeschlossen sein.
+- Zusammenarbeit sollte über Merge Requests und Reviews laufen.
+- Zugänge sollten zeitlich und fachlich begrenzt vergeben werden.
+
+### Fazit
+
+Für dieses Projekt ist kein übertrieben komplexes Sicherheitskonzept nötig, aber ein sauberes Grundniveau ist wichtig. Besonders relevant sind starke Zugriffskontrollen, der Schutz von Secrets, die Trennung von Umgebungen und eine klare Rechtevergabe in IAM und RBAC. So bleibt das Projekt auch in einer Public Cloud mit mehreren beteiligten Personen kontrollierbar und sicherer betreibbar.
+
 ## Kostenanalyse (Theoretisch)
 
 ### Annahmen
