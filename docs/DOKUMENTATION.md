@@ -1,13 +1,13 @@
 # Dokumentation URL-Shortener
 
-## Projektueberblick
+## Projektüberblick
 
-Dieses Projekt ist ein kleiner URL-Shortener fuer das Modul 210. Die Anwendung besteht aus zwei Services:
+Dieses Projekt ist ein kleiner URL-Shortener für das Modul 210. Die Anwendung besteht aus zwei Services:
 
-- `shorty`: oeffentliche API und einfache Web-Oberflaeche
-- `keeper`: interner API-Service fuer Speicherung und Aufloesung der Kurzlinks
+- `shorty`: öffentliche API und einfache Web-Oberfläche
+- `keeper`: interner API-Service für Speicherung und Auflösung der Kurzlinks
 
-Die Daten werden in MariaDB gespeichert. Lokal laeuft das Projekt mit Docker Compose. Fuer Kubernetes und GitOps gibt es ein zweites Repository mit den gewuenschten Manifests und dem Argo-CD-Setup.
+Die Daten werden in MariaDB gespeichert. Lokal läuft das Projekt mit Docker Compose. Für Kubernetes und GitOps gibt es ein zweites Repository mit den gewünschten Manifests und dem Argo-CD-Setup.
 
 ## Zielarchitektur
 
@@ -43,8 +43,8 @@ flowchart LR
 
 ### Container und lokales Setup
 
-- Dockerfiles fuer `shorty` und `keeper`
-- `docker-compose.yml` fuer gemeinsames Starten von App und Datenbank
+- Dockerfiles für `shorty` und `keeper`
+- `docker-compose.yml` für gemeinsames Starten von App und Datenbank
 
 ### CI/CD
 
@@ -54,20 +54,20 @@ flowchart LR
 ### Kubernetes und GitOps
 
 - Namespace, Deployments, Services, Secret, PVC und Ingress
-- Argo CD fuer automatische Synchronisation aus dem GitOps-Repository
+- Argo CD für automatische Synchronisation aus dem GitOps-Repository
 - Minikube als lokaler Kubernetes-Cluster
 
 ## Request-Flow der Anwendung
 
-### URL kuerzen
+### URL kürzen
 
 1. Der User ruft in `shorty` `POST /shorten` auf.
 2. `shorty` erzeugt mit `nanoid` einen Kurzcode.
 3. `shorty` sendet `code` und `longUrl` an `keeper`.
 4. `keeper` speichert die Daten in MariaDB.
-5. `shorty` gibt den Kurzcode und den Kurzlink zurueck.
+5. `shorty` gibt den Kurzcode und den Kurzlink zurück.
 
-### Kurzlink aufloesen
+### Kurzlink auflösen
 
 1. Der User ruft `GET /r/:code` in `shorty` auf.
 2. `shorty` fragt `keeper` nach der Original-URL.
@@ -90,9 +90,9 @@ Im Repository `url-shortener` liegen:
 
 Typischer Ablauf:
 
-1. Code aendern
+1. Code ändern
 2. lokal mit Docker Compose testen
-3. Tests und Lint in GitLab CI ausfuehren
+3. Tests und Lint in GitLab CI ausführen
 4. Docker Images bauen
 5. Images in die GitLab Container Registry publizieren
 
@@ -102,13 +102,13 @@ Im Repository `url-shortener-gitops` liegen:
 
 - Kubernetes-Manifeste
 - Argo-CD-Application und AppProject
-- Hilfsskripte fuer Minikube und Argo CD
+- Hilfsskripte für Minikube und Argo CD
 
 Typischer Ablauf:
 
-1. Manifest unter `k8s/` aendern
+1. Manifest unter `k8s/` ändern
 2. Commit und Push ins GitOps-Repository
-3. Argo CD erkennt die Aenderung
+3. Argo CD erkennt die Änderung
 4. Argo CD synchronisiert automatisch in den Cluster
 
 Dadurch ist klar getrennt:
@@ -120,7 +120,7 @@ Dadurch ist klar getrennt:
 
 ### Docker und Docker Compose
 
-Die Applikation ist containerisiert und laeuft lokal mit:
+Die Applikation ist containerisiert und läuft lokal mit:
 
 ```powershell
 docker compose up --build
@@ -139,7 +139,7 @@ Die Pipeline ist in zwei Stages aufgebaut:
 - `test`
 - `publish`
 
-In der Test-Stage werden fuer `keeper` und `shorty` ausgefuehrt:
+In der Test-Stage werden für `keeper` und `shorty` ausgeführt:
 
 - `npm ci`
 - `npm run lint`
@@ -154,28 +154,28 @@ Im GitOps-Repository sind folgende Ressourcen vorhanden:
 
 - Namespace
 - Secret
-- ConfigMap fuer DB-Init-SQL
+- ConfigMap für DB-Init-SQL
 - PersistentVolumeClaim
-- Deployment fuer MariaDB
-- Deployment fuer Keeper
-- Deployment fuer Shorty
-- Services fuer interne Erreichbarkeit
-- Ingress fuer den Zugriff auf `shorty`
+- Deployment für MariaDB
+- Deployment für Keeper
+- Deployment für Shorty
+- Services für interne Erreichbarkeit
+- Ingress für den Zugriff auf `shorty`
 
 ### Argo CD
 
 Argo CD ist in Minikube installiert und verwaltet die Application `url-shortener`.
-Die Application zeigt auf den Ordner `k8s` im GitOps-Repository und synchronisiert den gewuenschten Zustand automatisch.
+Die Application zeigt auf den Ordner `k8s` im GitOps-Repository und synchronisiert den gewünschten Zustand automatisch.
 
 ## Ingress
 
-Fuer die Bewertungskriterien wurde ein richtiges Kubernetes-Ingress umgesetzt.
+Für die Bewertungskriterien wurde ein richtiges Kubernetes-Ingress umgesetzt.
 
 - Ingress-Host: `shorty.127.0.0.1.nip.io`
 - Backend-Service: `shorty`
 - Ingress-Class: `nginx`
 
-Fuer lokales Testen in Minikube braucht es:
+Für lokales Testen in Minikube braucht es:
 
 ```powershell
 minikube addons enable ingress
@@ -186,14 +186,14 @@ Alternativ kann lokal auf den Ingress-Controller port-forwarded werden.
 
 ## Rollenkonzept (IAM / RBAC)
 
-Fuer ein spaeteres Cloud-Setup braucht das Projekt eine klare Trennung zwischen Cloud-IAM und Kubernetes-RBAC.
+Für ein späteres Cloud-Setup braucht das Projekt eine klare Trennung zwischen Cloud-IAM und Kubernetes-RBAC.
 
 - IAM regelt den Zugriff auf Cloud-Ressourcen.
 - RBAC regelt den Zugriff innerhalb des Kubernetes-Clusters.
 
 ### Grundprinzip
 
-Es gilt das Prinzip von `Least Privilege`. Jede Rolle bekommt nur die Rechte, die sie fuer ihre Aufgabe wirklich braucht.
+Es gilt das Prinzip von `Least Privilege`. Jede Rolle bekommt nur die Rechte, die sie für ihre Aufgabe wirklich braucht.
 
 ### Rollen
 
@@ -218,12 +218,12 @@ Keine Rechte:
 Rechte:
 
 - Code lesen
-- Mitarbeit ueber Branches und Merge Requests
+- Mitarbeit über Branches und Merge Requests
 - Lesen von Pods, Services und Logs im Dev-Namespace
 
 Keine Rechte:
 
-- kein direkter Push auf geschuetzte Branches
+- kein direkter Push auf geschützte Branches
 - kein Zugriff auf Produktion
 - kein Zugriff auf Secrets
 
@@ -238,7 +238,7 @@ Rechte:
 
 Keine Rechte:
 
-- keine fachlichen Code-Aenderungen ausserhalb des Entwicklungsprozesses
+- keine fachlichen Code-Änderungen ausserhalb des Entwicklungsprozesses
 
 #### 4. Plattform-Admins
 
@@ -254,49 +254,49 @@ Diese Rolle sollte nur sehr wenigen Personen vergeben werden.
 
 ### Zugriffe
 
-- GitLab-Zugriffe sollten ueber geschuetzte Branches und Reviews abgesichert sein.
+- GitLab-Zugriffe sollten über geschützte Branches und Reviews abgesichert sein.
 - Cloud- und Cluster-Zugriffe sollten mit MFA abgesichert werden.
-- Service Accounts sollen nur minimal noetige Rechte erhalten.
+- Service Accounts sollen nur minimal nötige Rechte erhalten.
 
 ### Secrets
 
 - Im Lernsetup gibt es Demo-Secrets im Kubernetes-Secret.
-- Fuer produktive Systeme sollten Secrets nicht direkt im Git gespeichert werden.
-- Besser waeren Secret Manager, Sealed Secrets oder External Secrets.
+- Für produktive Systeme sollten Secrets nicht direkt im Git gespeichert werden.
+- Besser wären Secret Manager, Sealed Secrets oder External Secrets.
 
 ### Netzwerk und Cluster
 
-- Die Datenbank soll nicht oeffentlich erreichbar sein.
-- Nur `shorty` soll ueber Ingress nach aussen freigegeben werden.
+- Die Datenbank soll nicht öffentlich erreichbar sein.
+- Nur `shorty` soll über Ingress nach aussen freigegeben werden.
 - `keeper` und `db` bleiben interne Services.
 - Umgebungen wie `dev`, `test` und `prod` sollten getrennt werden.
 
 ### Anwendung und Container
 
 - kleine, aktuelle Images
-- regelmaessige Dependency-Updates
+- regelmässige Dependency-Updates
 - automatisierte Tests
-- moeglichst keine sensitiven Daten in Logs
+- möglichst keine sensitiven Daten in Logs
 
 ### Shared Responsibility
 
-In einem spaeteren Cloud-Setup ist die Verantwortung geteilt:
+In einem späteren Cloud-Setup ist die Verantwortung geteilt:
 
-- Cloud-Provider: physische Infrastruktur, Basisdienste, Verfuegbarkeit der Plattform
+- Cloud-Provider: physische Infrastruktur, Basisdienste, Verfügbarkeit der Plattform
 - Projektteam: Anwendung, Konfiguration, Rollen, Secrets, Daten und Deployments
 
-## Konkretes Problem und Loesung
+## Konkretes Problem und Lösung
 
-Ein konkretes Problem war, dass Docker am Anfang nicht sauber funktioniert hat und ich dadurch das Projekt nicht direkt wie geplant starten konnte. Zusaetzlich hatte ich einen Teil der Kubernetes-Aufgabe zuerst im falschen Repository umgesetzt. Dadurch war die Trennung zwischen App-Repository und GitOps-Repository am Anfang nicht sauber.
+Ein konkretes Problem war, dass Docker am Anfang nicht sauber funktioniert hat und ich dadurch das Projekt nicht direkt wie geplant starten konnte. Zusätzlich hatte ich einen Teil der Kubernetes-Aufgabe zuerst im falschen Repository umgesetzt. Dadurch war die Trennung zwischen App-Repository und GitOps-Repository am Anfang nicht sauber.
 
 Ich habe das Problem so debuggt:
 
-1. Pruefen, ob Docker selbst laeuft
-2. Pruefen, ob die Container gebaut werden
-3. Pruefen, ob die Services erreichbar sind
+1. Prüfen, ob Docker selbst läuft
+2. Prüfen, ob die Container gebaut werden
+3. Prüfen, ob die Services erreichbar sind
 4. Vergleichen der vorhandenen Struktur mit der geplanten Repo-Trennung
 
-Die Loesung war:
+Die Lösung war:
 
 - Docker sauber starten und die Services erneut aufbauen
 - Kubernetes-Dateien in das richtige GitOps-Repository verschieben
@@ -312,35 +312,35 @@ Wichtigste Erkenntnis:
 
 - URL-Shortener mit zwei Services
 - Speicherung in MariaDB
-- Docker Compose fuer lokales Starten
+- Docker Compose für lokales Starten
 - GitLab CI mit Lint, Test, Build und Publish
 - GitLab Container Registry
 - Kubernetes Deployments, Services, Secret, PVC und Ingress
 - Argo CD mit automatischer Synchronisation
-- einfache Web-Oberflaeche fuer `shorty`
+- einfache Web-Oberfläche für `shorty`
 
 ### Noch nicht oder nur als Lernsetup umgesetzt
 
 - keine echte URL-Validierung
 - keine produktive Secret-Verwaltung
-- keine produktive Verschluesselung
+- keine produktive Verschlüsselung
 - kein produktionsnahes Monitoring / Alerting
 - kein Backup- und Restore-Prozess
 - keine getrennten Umgebungen `dev`, `test` und `prod`
-- Ingress fuer lokales Minikube braucht zusaetzlich `minikube tunnel`
+- Ingress für lokales Minikube braucht zusätzlich `minikube tunnel`
 
-## Wichtige Infos fuer den Coach
+## Wichtige Infos für den Coach
 
 - Das Projekt besteht aus zwei separaten Repositories:
   - `url-shortener`
   - `url-shortener-gitops`
-- Fuer Argo CD wird in diesem Lernsetup kein klassischer SSH-Deploy-Key verwendet.
-- Stattdessen liest `bootstrap-argocd.ps1` lokale Git-Credentials und legt daraus ein Repository-Secret fuer Argo CD an.
-- Fuer das lokale Argo-CD-UI wurde der Server im Cluster auf `insecure` gestellt, damit die UI ohne Zertifikatswarnung lokal erreichbar ist.
+- Für Argo CD wird in diesem Lernsetup kein klassischer SSH-Deploy-Key verwendet.
+- Stattdessen liest `bootstrap-argocd.ps1` lokale Git-Credentials und legt daraus ein Repository-Secret für Argo CD an.
+- Für das lokale Argo-CD-UI wurde der Server im Cluster auf `insecure` gestellt, damit die UI ohne Zertifikatswarnung lokal erreichbar ist.
 
 ## Screenshots
 
-### Shorty Web-Oberflaeche
+### Shorty Web-Oberfläche
 
 ![Shorty Web UI](screenshots/shorty-web-ui.png)
 
@@ -356,23 +356,23 @@ Wichtigste Erkenntnis:
 
 ![GitLab Container Registry](screenshots/gitlab-container-registry.png)
 
-## Naechste Schritte und Optimierungen
+## Nächste Schritte und Optimierungen
 
 - URL-Validierung im `shorty`-Service
-- getrennte Umgebungen fuer `dev`, `test` und `prod`
+- getrennte Umgebungen für `dev`, `test` und `prod`
 - produktive Secret-Verwaltung
 - Health Checks und Monitoring ausbauen
 - Security-Scans in der CI Pipeline
-- Versionsstrategie fuer Images noch strikter ueber Commit SHA und Releases
+- Versionsstrategie für Images noch strikter über Commit SHA und Releases
 - produktive Datenbank ausserhalb des Clusters oder als Managed Service
 
 ## Kostenanalyse (theoretisch)
 
 ### Annahmen
 
-Fuer die Kostenanalyse wurde ein kleines produktives AWS-Setup in `eu-central-1` angenommen. Preisstand der groben Schaetzung: `17.06.2026`.
+Für die Kostenanalyse wurde ein kleines produktives AWS-Setup in `eu-central-1` angenommen. Preisstand der groben Schätzung: `17.06.2026`.
 
-Annahmen fuer einen Monat Betrieb:
+Annahmen für einen Monat Betrieb:
 
 - 1 Amazon EKS Cluster
 - 2 Worker Nodes vom Typ `t3.small`
@@ -383,13 +383,13 @@ Annahmen fuer einen Monat Betrieb:
 - 2 GB Container Images in Amazon ECR
 - Laufzeit `730` Stunden pro Monat
 
-### Geschaetzte Kosten pro Monat
+### Geschätzte Kosten pro Monat
 
 | Komponente | Annahme | Preis |
 | --- | --- | ---: |
 | Amazon EKS Control Plane | 1 Cluster x `$0.10/h` x `730h` | `$73.00` |
 | EC2 Worker Nodes | 2 x `t3.small` x `$0.024/h` x `730h` | `$35.04` |
-| EBS fuer Worker Nodes | 40 GB `gp3` x `$0.0952/GB-Monat` | `$3.81` |
+| EBS für Worker Nodes | 40 GB `gp3` x `$0.0952/GB-Monat` | `$3.81` |
 | Application Load Balancer | Basis + 1 LCU | `$22.27` |
 | Amazon RDS MariaDB | `db.t4g.micro` x `$0.019/h` x `730h` | `$13.87` |
 | RDS Storage | 20 GB `gp3` | `$2.74` |
@@ -398,13 +398,13 @@ Annahmen fuer einen Monat Betrieb:
 
 ### Einordnung
 
-Die Plattform ist fuer ein so kleines Projekt relativ teuer. Besonders ins Gewicht fallen:
+Die Plattform ist für ein so kleines Projekt relativ teuer. Besonders ins Gewicht fallen:
 
 - EKS Control Plane
 - Application Load Balancer
 - die dauerhafte Grundlast der Plattform
 
-Fuer Lernzwecke ist Kubernetes hier sinnvoll. Fuer einen echten kleinen Produktivdienst waere eine einfachere Plattform vermutlich guenstiger.
+Für Lernzwecke ist Kubernetes hier sinnvoll. Für einen echten kleinen Produktivdienst wäre eine einfachere Plattform vermutlich günstiger.
 
 ## Quellen
 
