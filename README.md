@@ -64,6 +64,13 @@ Die Pipeline in `.gitlab-ci.yml` besteht aus zwei Stages:
 - `test` mit je einem Job fuer `keeper` und `shorty`
 - `publish` mit je einem Docker-Build-und-Push-Job fuer `keeper` und `shorty`
 
+Die Test-Jobs fuehren pro Service folgende Schritte aus:
+
+- `npm ci`
+- `npm run lint`
+- `npm test`
+- `npm run build`
+
 Die Publish-Jobs laufen auf dem Default-Branch und pushen die Images in die GitLab Container Registry.
 Fuer das Bauen der Images verwendet die Pipeline Docker-in-Docker. Buildah oder Kaniko waeren moegliche Alternativen.
 

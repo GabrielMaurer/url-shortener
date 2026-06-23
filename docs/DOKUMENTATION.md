@@ -1,281 +1,415 @@
-# Dokumentation
+# Dokumentation URL-Shortener
 
-Verwende dieses File für die ganze LB1 Dokumentation. Schau dir die Bewertungskriterien und Aufträge genau an, damit du nichts vergisst.
+## Projektueberblick
 
-## Architektur
+Dieses Projekt ist ein kleiner URL-Shortener fuer das Modul 210. Die Anwendung besteht aus zwei Services:
 
-Dokumentiere hier dein Projekt.
+- `shorty`: oeffentliche API und einfache Web-Oberflaeche
+- `keeper`: interner API-Service fuer Speicherung und Aufloesung der Kurzlinks
 
-- Wie ist der DevOps Prozess aufgebaut?
-- Was ist implementiert und was nicht? Gibt es irgendwo Probleme?
-- Was muss der Coach zusätzlich wissen, um das Projekt zu bewerten / das Projekt bei sich einzurichten?
-- Verwende Screenshots, um alle Schritte visuell zu dokumentieren.
-- Zeichne ein Diagramm mit den wichtigsten Komponenten und deren Verbindungen.
-- Dokumentiere mögliche nächste Schritte und Optimierungen für das Projekt.
+Die Daten werden in MariaDB gespeichert. Lokal laeuft das Projekt mit Docker Compose. Fuer Kubernetes und GitOps gibt es ein zweites Repository mit den gewuenschten Manifests und dem Argo-CD-Setup.
 
-## Rollenkonzept (Theoretisch)
+## Zielarchitektur
 
-Für ein zukünftiges Cloud-Setup mit Kubernetes braucht dieses Projekt ein klares Rollenkonzept, damit nicht jede Person überall Vollzugriff hat. Sinnvoll ist dabei die Trennung zwischen Cloud-IAM und Kubernetes-RBAC:
+```mermaid
+flowchart LR
+    U["User im Browser oder via curl"] --> S["Shorty\nPort 3000"]
+    S -->|POST /url\nGET /url/:code\nx-api-key| K["Keeper\nPort 3001"]
+    K --> DB["MariaDB"]
 
-- IAM regelt, wer in der Cloud überhaupt auf Infrastruktur zugreifen darf.
-- RBAC regelt, wer im Kubernetes-Cluster welche Aktionen ausführen darf.
+    subgraph Local Development
+      S
+      K
+      DB
+    end
 
-### Grundidee
+    subgraph GitOps
+      G["GitLab Repo\nurl-shortener-gitops"] --> A["Argo CD"]
+      A --> C["Minikube / Kubernetes Cluster"]
+    end
 
-Es gilt das Prinzip von `Least Privilege`. Jede Rolle erhält nur die Rechte, die sie für ihre Aufgabe wirklich braucht. Dadurch sinkt das Risiko von Fehlkonfigurationen, versehentlichen Löschungen und unnötig breiten Zugriffen.
+    C --> S
+    C --> K
+    C --> DB
+```
 
-### Vorgeschlagene Rollen
+## Verwendete Komponenten
 
-#### 1. Interne Entwickler*innen
+### Applikation
 
-Diese Personen entwickeln die Anwendung aktiv weiter.
+- `shorty` wurde mit NestJS umgesetzt.
+- `keeper` wurde ebenfalls mit NestJS umgesetzt.
+- MariaDB speichert die Tabelle `urls` mit `code`, `long_url` und `created_at`.
+
+### Container und lokales Setup
+
+- Dockerfiles fuer `shorty` und `keeper`
+- `docker-compose.yml` fuer gemeinsames Starten von App und Datenbank
+
+### CI/CD
+
+- GitLab CI mit Test- und Publish-Stage
+- Build und Push der Container in die GitLab Container Registry
+
+### Kubernetes und GitOps
+
+- Namespace, Deployments, Services, Secret, PVC und Ingress
+- Argo CD fuer automatische Synchronisation aus dem GitOps-Repository
+- Minikube als lokaler Kubernetes-Cluster
+
+## Request-Flow der Anwendung
+
+### URL kuerzen
+
+1. Der User ruft in `shorty` `POST /shorten` auf.
+2. `shorty` erzeugt mit `nanoid` einen Kurzcode.
+3. `shorty` sendet `code` und `longUrl` an `keeper`.
+4. `keeper` speichert die Daten in MariaDB.
+5. `shorty` gibt den Kurzcode und den Kurzlink zurueck.
+
+### Kurzlink aufloesen
+
+1. Der User ruft `GET /r/:code` in `shorty` auf.
+2. `shorty` fragt `keeper` nach der Original-URL.
+3. `keeper` liest den Eintrag aus MariaDB.
+4. `shorty` antwortet mit einem `302 Redirect` auf die Original-URL.
+
+## DevOps-Prozess
+
+Der DevOps-Prozess in diesem Projekt ist in zwei Ebenen getrennt:
+
+### 1. Applikations-Repository
+
+Im Repository `url-shortener` liegen:
+
+- Source Code
+- Dockerfiles
+- Docker Compose
+- GitLab CI Pipeline
+- technische Dokumentation
+
+Typischer Ablauf:
+
+1. Code aendern
+2. lokal mit Docker Compose testen
+3. Tests und Lint in GitLab CI ausfuehren
+4. Docker Images bauen
+5. Images in die GitLab Container Registry publizieren
+
+### 2. GitOps-Repository
+
+Im Repository `url-shortener-gitops` liegen:
+
+- Kubernetes-Manifeste
+- Argo-CD-Application und AppProject
+- Hilfsskripte fuer Minikube und Argo CD
+
+Typischer Ablauf:
+
+1. Manifest unter `k8s/` aendern
+2. Commit und Push ins GitOps-Repository
+3. Argo CD erkennt die Aenderung
+4. Argo CD synchronisiert automatisch in den Cluster
+
+Dadurch ist klar getrennt:
+
+- App-Code und Build-Prozess im App-Repository
+- Deployment-Zustand im GitOps-Repository
+
+## Umsetzung Kriterium 2
+
+### Docker und Docker Compose
+
+Die Applikation ist containerisiert und laeuft lokal mit:
+
+```powershell
+docker compose up --build
+```
+
+Es werden drei Container gestartet:
+
+- `db`
+- `keeper`
+- `shorty`
+
+### GitLab CI Pipeline
+
+Die Pipeline ist in zwei Stages aufgebaut:
+
+- `test`
+- `publish`
+
+In der Test-Stage werden fuer `keeper` und `shorty` ausgefuehrt:
+
+- `npm ci`
+- `npm run lint`
+- `npm test`
+- `npm run build`
+
+In der Publish-Stage werden die Docker Images gebaut und in die GitLab Container Registry gepusht.
+
+### Kubernetes
+
+Im GitOps-Repository sind folgende Ressourcen vorhanden:
+
+- Namespace
+- Secret
+- ConfigMap fuer DB-Init-SQL
+- PersistentVolumeClaim
+- Deployment fuer MariaDB
+- Deployment fuer Keeper
+- Deployment fuer Shorty
+- Services fuer interne Erreichbarkeit
+- Ingress fuer den Zugriff auf `shorty`
+
+### Argo CD
+
+Argo CD ist in Minikube installiert und verwaltet die Application `url-shortener`.
+Die Application zeigt auf den Ordner `k8s` im GitOps-Repository und synchronisiert den gewuenschten Zustand automatisch.
+
+## Ingress
+
+Fuer die Bewertungskriterien wurde ein richtiges Kubernetes-Ingress umgesetzt.
+
+- Ingress-Host: `shorty.127.0.0.1.nip.io`
+- Backend-Service: `shorty`
+- Ingress-Class: `nginx`
+
+Fuer lokales Testen in Minikube braucht es:
+
+```powershell
+minikube addons enable ingress
+minikube tunnel
+```
+
+Alternativ kann lokal auf den Ingress-Controller port-forwarded werden.
+
+## Rollenkonzept (IAM / RBAC)
+
+Fuer ein spaeteres Cloud-Setup braucht das Projekt eine klare Trennung zwischen Cloud-IAM und Kubernetes-RBAC.
+
+- IAM regelt den Zugriff auf Cloud-Ressourcen.
+- RBAC regelt den Zugriff innerhalb des Kubernetes-Clusters.
+
+### Grundprinzip
+
+Es gilt das Prinzip von `Least Privilege`. Jede Rolle bekommt nur die Rechte, die sie fuer ihre Aufgabe wirklich braucht.
+
+### Rollen
+
+#### 1. Interne Entwicklerinnen und Entwickler
 
 Rechte:
 
 - Lesen und Schreiben im GitLab-Projekt
-- Pushen von Änderungen in App-Code, CI und Dockerfiles
-- Zugriff auf Dev- und Test-Namespaces im Kubernetes-Cluster
+- Anpassungen an App-Code, CI und Dockerfiles
+- Zugriff auf Dev- und Test-Umgebungen
 - Deployments neu starten
 - Logs und Pod-Status lesen
 
 Keine Rechte:
 
-- Keine Änderungen an produktiven Infrastruktur-Ressourcen in der Cloud
-- Kein Zugriff auf produktive Secrets
-- Kein Löschen von produktiven Namespaces oder Datenbanken
+- keine produktiven Secrets
+- keine produktiven Datenbanken
+- keine Cloud-Admin-Rechte
 
-#### 2. Externe Entwickler*innen
-
-Externe Entwickler*innen sollen mitarbeiten können, aber mit stärker eingeschränkten Rechten.
+#### 2. Externe Entwicklerinnen und Entwickler
 
 Rechte:
 
-- Lesen des Codes und Mitarbeit über Branches / Merge Requests
-- Zugriff auf Entwicklungsumgebungen
-- Pods, Logs und Services im Dev-Namespace lesen
+- Code lesen
+- Mitarbeit ueber Branches und Merge Requests
+- Lesen von Pods, Services und Logs im Dev-Namespace
 
 Keine Rechte:
 
-- Kein direkter Push auf geschützte Branches
-- Kein Zugriff auf Produktion
-- Kein Zugriff auf Secrets, Datenbanken oder Cloud-Admin-Funktionen
+- kein direkter Push auf geschuetzte Branches
+- kein Zugriff auf Produktion
+- kein Zugriff auf Secrets
 
 #### 3. Operations Team
 
-Das Operations Team betreibt die Plattform und sorgt dafür, dass die Anwendung läuft.
-
 Rechte:
 
-- Zugriff auf den produktiven Kubernetes-Cluster
-- Deployen neuer Versionen
-- Lesen von Logs, Events und Metriken
-- Skalieren von Deployments
-- Verwalten von Ingress, Services, ConfigMaps und produktionsnahen Secrets
-- Zugriff auf Monitoring, Backups und Restore-Prozesse
+- Deployments ausrollen
+- Logs, Events und Metriken lesen
+- Skalierung von produktiven Workloads
+- Verwaltung von Services, ConfigMaps und betriebsrelevanten Secrets
 
 Keine Rechte:
 
-- Keine inhaltlichen Änderungen am Anwendungscode ohne Entwicklungsprozess
-- Keine unnötigen Cloud-Admin-Rechte ausserhalb des Betriebs
+- keine fachlichen Code-Aenderungen ausserhalb des Entwicklungsprozesses
 
-#### 4. Admins / Plattform-Admins
-
-Admins verwalten die grundlegende Cloud- und Sicherheitsstruktur.
+#### 4. Plattform-Admins
 
 Rechte:
 
-- Vollzugriff auf IAM, Netzwerke, Cluster-Erstellung und zentrale Sicherheitsrichtlinien
-- Verwalten von Rollen, Policies, Service Accounts und Zugriffsmodellen
-- Verwalten von produktiven Datenbank- und Infrastruktur-Ressourcen
+- Verwaltung von IAM, Netzwerken und Cluster-Erstellung
+- Verwaltung von Rollen, Policies und Service Accounts
+- Vollzugriff auf zentrale Infrastruktur
 
-Besonderheit:
+Diese Rolle sollte nur sehr wenigen Personen vergeben werden.
 
-- Diese Rolle sollte nur wenige Personen haben, weil sie die höchste Macht im System besitzt.
+## Sicherheitskonzept
 
-### Beispiel für die Trennung in Kubernetes
+### Zugriffe
 
-Ein mögliches RBAC-Modell im Cluster könnte so aussehen:
+- GitLab-Zugriffe sollten ueber geschuetzte Branches und Reviews abgesichert sein.
+- Cloud- und Cluster-Zugriffe sollten mit MFA abgesichert werden.
+- Service Accounts sollen nur minimal noetige Rechte erhalten.
 
-- `developer`: Darf Pods, Deployments, Services und Logs im Dev-Namespace lesen und bearbeiten
-- `external-developer`: Darf hauptsächlich lesen und nur in klar abgegrenzten Test-Umgebungen arbeiten
-- `operator`: Darf produktive Workloads deployen, skalieren und überwachen
-- `admin`: Darf ClusterRoles, Namespaces, Secrets und zentrale Policies verwalten
+### Secrets
 
-### Umgang mit Secrets
+- Im Lernsetup gibt es Demo-Secrets im Kubernetes-Secret.
+- Fuer produktive Systeme sollten Secrets nicht direkt im Git gespeichert werden.
+- Besser waeren Secret Manager, Sealed Secrets oder External Secrets.
 
-Secrets sollten nicht frei für alle Rollen lesbar sein.
+### Netzwerk und Cluster
 
-- Entwickler*innen brauchen meist nur Zugriff auf Dev-Secrets
-- Externe Entwickler*innen sollten produktive Secrets gar nicht sehen
-- Operations erhält nur Zugriff auf die Secrets, die für Deployment und Betrieb nötig sind
-- Admins verwalten die grundlegende Secret-Strategie
+- Die Datenbank soll nicht oeffentlich erreichbar sein.
+- Nur `shorty` soll ueber Ingress nach aussen freigegeben werden.
+- `keeper` und `db` bleiben interne Services.
+- Umgebungen wie `dev`, `test` und `prod` sollten getrennt werden.
 
-Zusätzlich wäre es sinnvoll, sensible Werte nicht direkt im Git-Repository zu speichern, sondern über Secret-Management oder Cloud-Dienste wie z. B. einen Secret Manager einzubinden.
+### Anwendung und Container
 
-### Fazit
+- kleine, aktuelle Images
+- regelmaessige Dependency-Updates
+- automatisierte Tests
+- moeglichst keine sensitiven Daten in Logs
 
-Für dieses Projekt ist eine klare Rollentrennung sinnvoll, auch wenn die Anwendung klein ist. Besonders wichtig ist die Trennung zwischen Entwicklung, Betrieb und Administration. So lässt sich die Anwendung sicherer betreiben und besser skalieren, wenn später mehr Personen daran arbeiten.
+### Shared Responsibility
 
-## Sicherheitskonzept (Theoretisch)
+In einem spaeteren Cloud-Setup ist die Verantwortung geteilt:
 
-Für den Betrieb des URL-Shorteners in einer Public Cloud ist ein Sicherheitskonzept wichtig, auch wenn die Anwendung funktional klein ist. Gerade in einem Setup mit mehreren Rollen, Kubernetes und Cloud-Ressourcen muss klar geregelt sein, wie Zugriffe, Daten und Deployments geschützt werden.
+- Cloud-Provider: physische Infrastruktur, Basisdienste, Verfuegbarkeit der Plattform
+- Projektteam: Anwendung, Konfiguration, Rollen, Secrets, Daten und Deployments
 
-### Grundprinzipien
+## Konkretes Problem und Loesung
 
-Das Sicherheitskonzept sollte auf einigen einfachen Grundprinzipien basieren:
+Ein konkretes Problem war, dass Docker am Anfang nicht sauber funktioniert hat und ich dadurch das Projekt nicht direkt wie geplant starten konnte. Zusaetzlich hatte ich einen Teil der Kubernetes-Aufgabe zuerst im falschen Repository umgesetzt. Dadurch war die Trennung zwischen App-Repository und GitOps-Repository am Anfang nicht sauber.
 
-- `Least Privilege`: Jede Person und jeder Dienst erhält nur die minimal nötigen Rechte.
-- `Separation of Duties`: Entwicklung, Betrieb und Administration werden sauber getrennt.
-- `Defence in Depth`: Sicherheit nicht nur an einer Stelle, sondern auf mehreren Ebenen.
-- `Secure by Default`: Neue Ressourcen sollten standardmässig eher geschlossen als offen sein.
+Ich habe das Problem so debuggt:
 
-### Schutz der Zugriffe
+1. Pruefen, ob Docker selbst laeuft
+2. Pruefen, ob die Container gebaut werden
+3. Pruefen, ob die Services erreichbar sind
+4. Vergleichen der vorhandenen Struktur mit der geplanten Repo-Trennung
 
-Zugriffe auf Cloud, GitLab und Kubernetes sollten möglichst stark abgesichert werden.
+Die Loesung war:
 
-- Für Benutzerkonten sollte Multi-Faktor-Authentifizierung aktiviert sein.
-- Admin- und Operations-Zugänge sollten besonders geschützt werden.
-- Geschützte Branches in GitLab sollten direkte Pushes auf `main` einschränken.
-- Externe Entwickler*innen sollten nur die Zugriffe erhalten, die sie für ihre Arbeit wirklich brauchen.
-- Service Accounts in Kubernetes sollten eigene, klar begrenzte Rechte erhalten.
+- Docker sauber starten und die Services erneut aufbauen
+- Kubernetes-Dateien in das richtige GitOps-Repository verschieben
+- die Rollen der beiden Repositories klar trennen
 
-### Schutz von Secrets und Konfiguration
+Wichtigste Erkenntnis:
 
-Secrets sind besonders kritisch, weil dort Passwörter, API-Keys und andere sensible Werte liegen.
+- Die Struktur von App-Repository und GitOps-Repository sollte von Anfang an sauber geplant sein.
 
-- Produktive Secrets dürfen nicht direkt im Git-Repository gespeichert werden.
-- Für Entwicklung und Produktion sollten getrennte Secrets verwendet werden.
-- Zugriff auf Secrets sollte nur für die jeweils benötigten Rollen möglich sein.
-- Wo möglich, sollten Secrets über einen Secret Manager oder eine ähnliche zentrale Lösung verwaltet werden.
-- ConfigMaps dürfen keine sensiblen Werte enthalten, sondern nur normale Konfigurationsdaten.
+## Was ist implementiert und was nicht?
 
-### Sicherheit im Kubernetes-Cluster
+### Implementiert
 
-Auch innerhalb des Clusters sollte das Projekt abgesichert sein.
+- URL-Shortener mit zwei Services
+- Speicherung in MariaDB
+- Docker Compose fuer lokales Starten
+- GitLab CI mit Lint, Test, Build und Publish
+- GitLab Container Registry
+- Kubernetes Deployments, Services, Secret, PVC und Ingress
+- Argo CD mit automatischer Synchronisation
+- einfache Web-Oberflaeche fuer `shorty`
 
-- Namespaces für `dev`, `test` und `prod` sollten getrennt werden.
-- RBAC sollte verhindern, dass jede Rolle alle Ressourcen bearbeiten oder löschen kann.
-- Pods sollten möglichst nicht privilegiert laufen.
-- Container sollten nach Möglichkeit als nicht-root Benutzer ausgeführt werden.
-- Netzwerkregeln sollten den Traffic zwischen Komponenten auf das Nötige beschränken.
-- Nur die öffentlich nötigen Services sollten von aussen erreichbar sein.
+### Noch nicht oder nur als Lernsetup umgesetzt
 
-### Sicherheit der Anwendung und Container
+- keine echte URL-Validierung
+- keine produktive Secret-Verwaltung
+- keine produktive Verschluesselung
+- kein produktionsnahes Monitoring / Alerting
+- kein Backup- und Restore-Prozess
+- keine getrennten Umgebungen `dev`, `test` und `prod`
+- Ingress fuer lokales Minikube braucht zusaetzlich `minikube tunnel`
 
-Nicht nur die Infrastruktur, sondern auch die Anwendung selbst muss geschützt werden.
+## Wichtige Infos fuer den Coach
 
-- Docker Images sollten klein und aktuell gehalten werden.
-- Abhängigkeiten sollten regelmässig aktualisiert werden.
-- Die CI-Pipeline sollte Tests und möglichst auch Security-Scans enthalten.
-- Container Images sollten aus einer vertrauenswürdigen Registry kommen.
-- Logs sollten keine Passwörter, API-Keys oder andere sensible Inhalte enthalten.
+- Das Projekt besteht aus zwei separaten Repositories:
+  - `url-shortener`
+  - `url-shortener-gitops`
+- Fuer Argo CD wird in diesem Lernsetup kein klassischer SSH-Deploy-Key verwendet.
+- Stattdessen liest `bootstrap-argocd.ps1` lokale Git-Credentials und legt daraus ein Repository-Secret fuer Argo CD an.
+- Fuer das lokale Argo-CD-UI wurde der Server im Cluster auf `insecure` gestellt, damit die UI ohne Zertifikatswarnung lokal erreichbar ist.
 
-### Sicherheit der Datenbank
+## Screenshots
 
-Die Datenbank ist ein besonders wichtiger Bestandteil, weil dort die URL-Daten liegen.
+### Shorty Web-Oberflaeche
 
-- Die Datenbank sollte nicht direkt aus dem Internet erreichbar sein.
-- Zugriff sollte nur aus dem Cluster oder aus klar definierten Netzen erlaubt sein.
-- Es sollten regelmässige Backups eingeplant werden.
-- Für Produktion sollten starke Passwörter und getrennte Benutzer verwendet werden.
-- Wenn sensible Daten gespeichert würden, müsste zusätzlich über Verschlüsselung im Ruhezustand und bei der Übertragung nachgedacht werden.
+![Shorty Web UI](screenshots/shorty-web-ui.png)
 
-### Logging, Monitoring und Nachvollziehbarkeit
+### Argo CD Application Tree
 
-Sicherheit bedeutet auch, Vorfälle erkennen und nachvollziehen zu können.
+![Argo CD Application Tree](screenshots/argocd-application-tree.png)
 
-- Zugriffe und wichtige Änderungen sollten protokolliert werden.
-- Deployments und Änderungen an produktiven Ressourcen sollten nachvollziehbar sein.
-- Fehler, ungewöhnliche Login-Versuche oder auffällige API-Zugriffe sollten sichtbar gemacht werden.
-- Monitoring sollte nicht nur Verfügbarkeit, sondern auch sicherheitsrelevante Ereignisse umfassen.
+### GitLab Pipeline
 
-### Umgang mit externen Entwickler*innen
+![GitLab Pipeline](screenshots/gitlab-pipeline-overview.png)
 
-Externe Mitarbeit bringt zusätzlichen Nutzen, aber auch zusätzliches Risiko.
+### GitLab Container Registry
 
-- Externe Entwickler*innen sollten nur Zugriff auf Entwicklungsumgebungen erhalten.
-- Produktive Secrets und produktive Cluster-Rechte sollten ausgeschlossen sein.
-- Zusammenarbeit sollte über Merge Requests und Reviews laufen.
-- Zugänge sollten zeitlich und fachlich begrenzt vergeben werden.
+![GitLab Container Registry](screenshots/gitlab-container-registry.png)
 
-### Fazit
+## Naechste Schritte und Optimierungen
 
-Für dieses Projekt ist kein übertrieben komplexes Sicherheitskonzept nötig, aber ein sauberes Grundniveau ist wichtig. Besonders relevant sind starke Zugriffskontrollen, der Schutz von Secrets, die Trennung von Umgebungen und eine klare Rechtevergabe in IAM und RBAC. So bleibt das Projekt auch in einer Public Cloud mit mehreren beteiligten Personen kontrollierbar und sicherer betreibbar.
+- URL-Validierung im `shorty`-Service
+- getrennte Umgebungen fuer `dev`, `test` und `prod`
+- produktive Secret-Verwaltung
+- Health Checks und Monitoring ausbauen
+- Security-Scans in der CI Pipeline
+- Versionsstrategie fuer Images noch strikter ueber Commit SHA und Releases
+- produktive Datenbank ausserhalb des Clusters oder als Managed Service
 
-## Kostenanalyse (Theoretisch)
+## Kostenanalyse (theoretisch)
 
 ### Annahmen
 
-Für die Kostenanalyse wurde ein kleines produktives AWS-Setup in `eu-central-1` (Frankfurt) angenommen. Preisstand der groben Schätzung: `17.06.2026`.
+Fuer die Kostenanalyse wurde ein kleines produktives AWS-Setup in `eu-central-1` angenommen. Preisstand der groben Schaetzung: `17.06.2026`.
 
-Annahmen für einen Monat Betrieb:
+Annahmen fuer einen Monat Betrieb:
 
 - 1 Amazon EKS Cluster
 - 2 Worker Nodes vom Typ `t3.small`
-- 40 GB EBS `gp3` für die Worker Nodes zusammen
+- 40 GB EBS `gp3`
 - 1 Application Load Balancer
 - 1 kleine MariaDB auf Amazon RDS (`db.t4g.micro`, Single-AZ)
 - 20 GB RDS `gp3` Storage
 - 2 GB Container Images in Amazon ECR
-- Laufzeit: `730` Stunden pro Monat
-- Keine Hochverfügbarkeit über mehrere Availability Zones
+- Laufzeit `730` Stunden pro Monat
 
-### Welche Komponenten braucht das Setup?
-
-Für ein Kubernetes-Setup in der Cloud würde dieses Projekt ungefähr folgende Bausteine brauchen:
-
-- Kubernetes Control Plane
-- Worker Nodes für die Pods
-- Load Balancer für eingehenden Traffic
-- Persistenten Speicher für Datenbank und Node-Volumes
-- Eine Datenbank
-- Eine Container Registry für die Docker Images
-- Netzwerk / ausgehenden Traffic
-
-### Grobe AWS-Kostenschätzung pro Monat
+### Geschaetzte Kosten pro Monat
 
 | Komponente | Annahme | Preis |
 | --- | --- | ---: |
 | Amazon EKS Control Plane | 1 Cluster x `$0.10/h` x `730h` | `$73.00` |
 | EC2 Worker Nodes | 2 x `t3.small` x `$0.024/h` x `730h` | `$35.04` |
-| EBS für Worker Nodes | 40 GB `gp3` x `$0.0952/GB-Monat` | `$3.81` |
-| Application Load Balancer | Basis `$0.0225/h` + angenommene `1 LCU` x `$0.008/h` x `730h` | `$22.27` |
+| EBS fuer Worker Nodes | 40 GB `gp3` x `$0.0952/GB-Monat` | `$3.81` |
+| Application Load Balancer | Basis + 1 LCU | `$22.27` |
 | Amazon RDS MariaDB | `db.t4g.micro` x `$0.019/h` x `730h` | `$13.87` |
-| RDS Storage | 20 GB `gp3` x `$0.137/GB-Monat` | `$2.74` |
-| Amazon ECR | 2 GB x `$0.10/GB-Monat` | `$0.20` |
+| RDS Storage | 20 GB `gp3` | `$2.74` |
+| Amazon ECR | 2 GB | `$0.20` |
 | **Total** |  | **`$150.93 / Monat`** |
 
-### Was überrascht?
+### Einordnung
 
-Die größten Überraschungen bei dieser Rechnung:
+Die Plattform ist fuer ein so kleines Projekt relativ teuer. Besonders ins Gewicht fallen:
 
-- Der EKS Control Plane Preis ist für ein so kleines Projekt bereits sehr hoch. Allein der Cluster kostet rund `$73` pro Monat, auch wenn fast keine Last vorhanden ist.
-- Der Load Balancer kostet ebenfalls dauerhaft Geld, selbst wenn nur wenig Traffic auf die Anwendung kommt.
-- Die eigentliche Anwendung ist nicht der teuerste Teil. Die Plattform rundherum kostet mehr als die beiden kleinen App-Container.
-- Auch eine kleine Datenbank ist nicht gratis, obwohl die Anwendung funktional sehr klein ist.
+- EKS Control Plane
+- Application Load Balancer
+- die dauerhafte Grundlast der Plattform
 
-### Wo können weitere Kosten entstehen?
+Fuer Lernzwecke ist Kubernetes hier sinnvoll. Fuer einen echten kleinen Produktivdienst waere eine einfachere Plattform vermutlich guenstiger.
 
-Mögliche Zusatzkosten, die in dieser Minimalrechnung noch nicht stark ins Gewicht fallen, später aber teuer werden können:
-
-- Data Transfer Out ins Internet
-- Zusätzliche Load-Balancer-LCUs bei mehr Traffic
-- Public IPv4 Charges
-- Größere oder hochverfügbare Datenbankinstanzen
-- Backups, Snapshots, Monitoring und Logs
-
-AWS gibt auf der EC2-Pricing-Seite an, dass die ersten `100 GB` Data Transfer Out pro Monat über alle unterstützten AWS-Services und Regionen zusammen kostenlos sind. Danach können weitere Ausgänge teuer werden. In den ECR-Pricing-Beispielen wird für Data Transfer Out mit `$0.09/GB` gerechnet.
-
-### Fazit
-
-Für einen kleinen URL-Shortener ist Kubernetes in der Cloud technisch spannend, aber wirtschaftlich eher teuer. Für Lernzwecke ist das Setup sinnvoll, für einen so kleinen produktiven Dienst wäre ein einzelner Server oder ein kleines VM-Setup wahrscheinlich deutlich günstiger.
-
-### Verwendete Quellen
+## Quellen
 
 - [Amazon EKS Pricing](https://aws.amazon.com/eks/pricing/)
 - [EC2 On-Demand Pricing](https://aws.amazon.com/ec2/pricing/on-demand/)
 - [Elastic Load Balancing Pricing](https://aws.amazon.com/elasticloadbalancing/pricing/)
 - [Amazon ECR Pricing](https://aws.amazon.com/ecr/pricing/)
 - [Amazon RDS Pricing](https://aws.amazon.com/rds/pricing/)
-- [Amazon EC2 Bulk Price List für eu-central-1](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonEC2/current/eu-central-1/index.json)
-- [Amazon RDS Bulk Price List für eu-central-1](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonRDS/current/eu-central-1/index.json)

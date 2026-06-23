@@ -8,6 +8,9 @@ describe('AppController (e2e)', () => {
   let app: INestApplication<App>;
 
   beforeEach(async () => {
+    process.env.KEEPER_URL = 'http://keeper:3001';
+    process.env.KEEPER_API_KEY = 'secret';
+
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
     }).compile();
@@ -20,10 +23,13 @@ describe('AppController (e2e)', () => {
     return request(app.getHttpServer())
       .get('/')
       .expect(200)
-      .expect('Hello World!');
+      .expect((response) => {
+        expect(response.text).toContain('<h1>Shorty</h1>');
+        expect(response.text).toContain('Kurzlink erstellen');
+      });
   });
 
   afterEach(async () => {
-    await app.close();
+    await app?.close();
   });
 });

@@ -33,6 +33,7 @@ keeper:test:
   script:
     - cd keeper
     - npm ci
+    - npm run lint
     - npm test
     - npm run build
 
@@ -42,6 +43,7 @@ shorty:test:
   script:
     - cd shorty
     - npm ci
+    - npm run lint
     - npm test
     - npm run build
 
